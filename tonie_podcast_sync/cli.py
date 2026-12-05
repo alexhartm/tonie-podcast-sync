@@ -41,10 +41,10 @@ def _create_tonie_podcast_sync() -> ToniePodcastSync | None:
     """
     try:
         return ToniePodcastSync(settings.TONIE_CLOUD_ACCESS.USERNAME, settings.TONIE_CLOUD_ACCESS.PASSWORD)
-    except BoxError:
+    except (AttributeError, BoxError):
         _console.print(
             "There was an error getting the username or password. Please create the settings file or set the "
-            "environment variables TPS_TONIE_CLOUD_ACCESS_USERNAME and TPS_TONIE_CLOUD_ACCESS_PASSWORD.",
+            "environment variables TPS_TONIE_CLOUD_ACCESS__USERNAME and TPS_TONIE_CLOUD_ACCESS__PASSWORD.",
         )
         return None
 
