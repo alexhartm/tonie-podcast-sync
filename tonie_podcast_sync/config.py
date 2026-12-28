@@ -10,7 +10,7 @@ APP_SETTINGS_DIR = Path.home() / ".toniepodcastsync"
 settings = Dynaconf(
     envvar_prefix="TPS",
     root_path=str(APP_SETTINGS_DIR),
-    settings_files=["settings.toml", ".secrets.toml"],
+    settings_files=[str(APP_SETTINGS_DIR / name) for name in ("settings.toml", ".secrets.toml")],
 )
 
 # `envvar_prefix` = export envvars with `export TPS_FOO=bar`.
