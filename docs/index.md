@@ -1,42 +1,19 @@
 # tonie-podcast-sync
 
-[![All Contributors](https://img.shields.io/badge/all_contributors-6-orange.svg?style=flat-square)](contributing.md)
-[![PyPI](https://img.shields.io/pypi/v/tonie-podcast-sync)](https://pypi.org/project/tonie-podcast-sync)
+Choose podcast episodes for Creative Tonies, preview the playlist and verify the resulting Cloud chapters.
 
-**tonie-podcast-sync** allows syncing podcast episodes to [creative tonies](https://tonies.com).
+## Your first sync
 
-!!! warning "Disclaimer"
-    This is a purely private project and has no association with Boxine GmbH.
+Start by [installing TPS from PyPI](installation.md).
 
-[![Demo GIF](https://raw.githubusercontent.com/alexhartm/tonie-podcast-sync/main/ressources/tps.gif)](https://asciinema.org/a/644812 "Demo of tonie-podcast-sync")
+1. Run `tps init`. Sign in to the account that manages the Creative Tonie. Paste a podcast RSS URL for each desired target; leave other URLs blank.
+2. Run `tps validate`, then `tps list` to confirm the target IDs.
+3. Run `tps sync --dry-run` and check every title. The default **replaces existing chapters**. Use `wipe = false` to append instead.
+4. Run `tps sync --tonie ID` with the selected ID. Wait for verification.
+5. To refresh the box, remove the Tonie and hold an ear for about three seconds until the signal. Then place the Tonie on the box.
 
-## Key Features
+The wizard can save credentials as plain text in `.secrets.toml`. For unattended operation see [environment variables](configuration.md#credentials-and-environment).
 
-- 📻 **Podcast Syncing** - Automatically sync podcast episodes to your creative tonies
-- ⚙️ **Flexible Configuration** - Configure episode sorting, duration limits, and volume adjustments
-- 🎯 **Smart Filtering** - Filter episodes by duration, title keywords, pinning, or custom criteria
-- 🖥️ **Multiple Interfaces** - Use via CLI, Python library, or Docker container
-- 📦 **Easy Setup** - Simple installation via pip with minimal configuration
+Next: [combine feeds](configuration.md#examples), [schedule updates](automation.md) or [use Python](python.md).
 
-## How It Works
-
-1. Configure your tonie credentials and podcast feeds
-2. Map podcasts to specific creative tonies
-3. Run the sync command to fetch and upload new episodes
-4. Press the tonie's ear for 3 seconds to trigger the sync on your TonieBox
-
-## Quick Links
-
-- [Installation Guide](installation.md) - Get started in minutes
-- [CLI Usage](usage/cli.md) - Command-line interface guide
-- [Python Library](usage/library.md) - Use in your own scripts
-- [Configuration](configuration/settings.md) - Detailed configuration options
-
-## Support the Project
-
-If you find this project useful, please consider:
-
-- ⭐ Starring the [GitHub repository](https://github.com/alexhartm/tonie-podcast-sync)
-- 🐛 [Reporting bugs](https://github.com/alexhartm/tonie-podcast-sync/issues)
-- 💡 [Suggesting features](https://github.com/alexhartm/tonie-podcast-sync/issues)
-- 🤝 [Contributing](contributing.md) to the project
+This independent project uses the Tonie Cloud API and is distributed under the [MIT license](https://github.com/alexhartm/tonie-podcast-sync/blob/main/LICENSE).

@@ -1,14 +1,9 @@
-# Agent Instructions for tonie-podcast-sync
+Read `SPEC.md` before every change and check the proposed change against it.
+Resolve conflicts between the request, spec and existing behavior before editing.
+If the intended behavior is unclear, ask the user first.
 
-## Project Overview
-tonie-podcast-sync is a Python package that syncs podcast episodes to creative tonies (Toniebox). It downloads podcast episodes and uploads them to Tonie Cloud, which then syncs to physical Tonie figurines.
+After every change, verify that code and spec agree. Update the spec and affected
+tests in the same change for agreed behavior changes. Run `uv run pytest -m acceptance`
+and any other relevant tests. Never weaken the spec to accommodate a regression.
 
-## Agent Guidelines
-
-### Reoccuring Tasks
-This project uses [mise-en-place](https://mise.jdx.dev) for task running. Inspect `mise.toml` for available tasks.
-**Key tasks:**
-- Run `mise build` to build the project
-- Run `mise test` to run tests
-- Run `mise lint` and `mise format` for code quality
-Execute tasks with: `mise <task-name>` or `mise run <task-name>`
+Keep Cloud writes opt-in, including during troubleshooting. Never print `.tonie-credentials`, upload tickets or signed URLs.

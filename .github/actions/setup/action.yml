@@ -1,0 +1,17 @@
+name: Install project tools
+description: Use the uv version pinned for local development
+inputs:
+  python:
+    description: Python version for the test matrix
+    default: ""
+runs:
+  using: composite
+  steps:
+    - id: tools
+      shell: bash
+      run: sed -nE 's/^(uv|python) = "([^"]+)"$/\1=\2/p' mise.toml >> "$GITHUB_OUTPUT"
+    - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
+      with:
+        version: ${{ steps.tools.outputs.uv }}
+        python-version: ${{ inputs.python || steps.tools.outputs.python }}
+        enable-cache: false

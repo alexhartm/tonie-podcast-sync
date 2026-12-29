@@ -1,0 +1,30 @@
+name: Publish
+on:
+  workflow_dispatch:
+    inputs:
+      destination:
+        type: choice
+        options: [testpypi, pypi]
+        required: true
+permissions:
+  contents: read
+jobs:
+  ci:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/ci.yml
+    with:
+      release: true
+  publish:
+    needs: ci
+    environment: ${{ inputs.destination }}
+    permissions:
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+        with:
+          repository-url: ${{ inputs.destination == 'pypi' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}

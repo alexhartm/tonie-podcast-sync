@@ -1,37 +1,29 @@
-name: Deploy Documentation
-
+name: Documentation
 on:
   push:
-    branches:
-      - main
-  workflow_dispatch:
-
+    branches: [main]
+  release:
+    types: [published]
 permissions:
   contents: write
-
+concurrency: pages
 jobs:
-  deploy-docs:
+  deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
-
-      - name: Configure Git
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-      - name: Install project tools
-        uses: jdx/mise-action@v3
-        with:
-          install_args: python uv
-
-      - name: Install dependencies
-        run: mise run install
-
-      - name: Deploy latest documentation
-        run: |
-          uv run --no-sync mike deploy --push latest
-          uv run --no-sync mike set-default --push latest
+      - uses: ./.github/actions/setup
+      - run: |
+          git config user.name github-actions
+          git config user.email github-actions[bot]@users.noreply.github.com
+          uv run --locked --group docs mkdocs build --strict
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            uv run --no-sync mike deploy --push dev
+          elif [[ "$GITHUB_REF_NAME" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ && "${{ github.event.release.prerelease }}" == false ]]; then
+            uv run --no-sync mike deploy --push --update-aliases "$GITHUB_REF_NAME" latest
+            uv run --no-sync mike set-default --push latest
+          else
+            uv run --no-sync mike deploy --push "$GITHUB_REF_NAME"
+          fi
