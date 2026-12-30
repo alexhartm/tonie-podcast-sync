@@ -1,62 +1,42 @@
 # Installation
 
-## Prerequisites
+## Install from PyPI with uv
 
-Before installing tonie-podcast-sync, ensure you have:
+Install the CLI from [PyPI](https://pypi.org/project/tonie-podcast-sync/) with [uv](https://docs.astral.sh/uv/getting-started/installation/):
 
-- **Python** >= 3.10; use a security-patched runtime, with pip >= 26.2.2 when installing via pip
-- **ffmpeg** (optional, required only if using the `volume_adjustment` feature)
-
-### Installing ffmpeg
-
-=== "macOS"
-    ```bash
-    brew install ffmpeg
-    ```
-
-=== "Ubuntu/Debian"
-    ```bash
-    sudo apt update
-    sudo apt install ffmpeg
-    ```
-
-=== "Windows"
-    Download from [ffmpeg.org](https://ffmpeg.org/download.html) and add to PATH
-
-## Install via pip
-
-The easiest way to install tonie-podcast-sync is via pip:
-
-```bash
-pip install tonie-podcast-sync
+```sh
+uv tool install tonie-podcast-sync
+tps --version
 ```
 
-Use pip >= 26.2.2 and certifi >= 2026.10.19 for the eMudhra trust-store update.
-Update existing Python installations as well as application dependencies; upgrading this package
-does not replace the runtime's bundled pip or certificate stores.
-Even patched Python releases can bundle an older ensurepip seed. For development, use the
-repository's pinned uv to create and sync environments rather than bootstrapping pip with ensurepip.
+TPS requires Python 3.11 or newer. Debian Bookworm's Python 3.11 is sufficient.
+To let uv provision a specific Python version, add `--python 3.14` to the install command.
 
-This will install the package and make the `tonie-podcast-sync` command available in your terminal.
+## Install from the repository with uv
 
-## Verify Installation
+Use this option to try changes that are not on PyPI yet:
 
-To verify the installation was successful:
-
-```bash
-tonie-podcast-sync --help
+```sh
+git clone https://github.com/alexhartm/tonie-podcast-sync.git
+cd tonie-podcast-sync
+uv tool install .
+tps --version
 ```
 
-You should see the help output with available commands.
+## Install with pip
 
-## Update to Latest Version
+If you prefer pip, run this in an active virtual environment:
 
-To update to the latest version:
-
-```bash
-pip install --upgrade tonie-podcast-sync
+```sh
+python -m pip install tonie-podcast-sync
 ```
 
-## Next Steps
+## Audio tools
 
-Once installed, proceed to the [Quick Start Guide](quickstart.md) to set up your configuration.
+Install FFmpeg with an MP3 encoder for volume adjustment. `ffprobe`, included in the FFmpeg package below, measures downloaded audio and is required when a feed omits duration.
+
+```sh
+sudo apt install ffmpeg  # Debian / Raspberry Pi OS
+```
+
+Continue with the [quick start](index.md), or read the [migration guide](migration.md) if you are upgrading from v3.

@@ -1,95 +1,55 @@
-[env]
-# Use the project name derived from the current directory
-PROJECT_NAME = "{{ config_root | basename }}"
-_.file = '.env'
-
-# Automatic virtualenv activation
-_.python.venv = { path = ".venv", create = true }
-
 [tools]
-python = "3.11.17"
-uv = "0.13.5"
-
-[tasks.docs-serve-locally]
-description = "Serve documentation locally"
-alias = "docs"
-run = '''
-uv sync --locked --all-extras
-uv run --no-sync mkdocs serve
-'''
-
-[tasks.docs-build]
-description = "Build documentation"
-alias = "docs"
-run = '''
-uv sync --locked --all-extras
-uv run --no-sync mkdocs build --strict
-'''
-
-[tasks.install]
-description = "Install dependencies"
-alias = "i"
-run = "uv sync --locked --all-extras"
-
-[tasks.info]
-description = "Print project information"
-run = '''
-echo "Project: $PROJECT_NAME"
-echo "Virtual Environment: $VIRTUAL_ENV"
-'''
+python = "3.14.9"
+uv = "0.14.0"
 
 [tasks.setup]
-description = "Setup the project"
-run = '''
-uv sync --locked --all-extras
-uv run --no-sync pre-commit install
-'''
+run = "uv sync --locked --group docs"
 
-[tasks.contributors-check]
-description = "run all-contributors CLI"
-run = 'npm exec all-contributors-cli'
+[tasks.test]
+depends = ["setup"]
+run = "uv run --no-sync pytest -q"
 
-[tasks.test-unittests]
-description = "Run unit tests"
-alias = ["ut", "tests", "test"]
-run = '''
-uv sync --locked --all-extras
-uv run --no-sync pytest tests/
-'''
-
-[tasks.build]
-depends = ["lint", "format"]
-description = "Build"
-run = '''
-uv sync --locked --all-extras
-uv run --no-sync mkdocs build --strict
-uv build
-'''
-
-[tasks.format]
-description = "Format the code"
-run = "uv run --locked --all-extras ruff format --check --diff"
+[tasks."test:integration"]
+depends = ["setup"]
+env.TPS_REQUIRE_AUDIO = "1"
+run = "uv run --no-sync pytest -q tests/test_integration.py"
 
 [tasks.lint]
-description = "Lint the code"
-run = "uv run --locked --all-extras ruff check ."
+depends = ["setup"]
+run = "uv run --no-sync ruff check ."
 
-[tasks.test-publish-release]
-description = "Test the release process. Build first, then publish to test.pypi.org"
-depends = ["build"]
-run = '''
-uv publish \
-  --username $UV_PUBLISH_USERNAME \
-  --password $UV_PUBLISH_PASSWORD_TEST \
-  --publish-url https://test.pypi.org/legacy/
-'''
+[tasks.format]
+depends = ["setup"]
+run = "uv run --no-sync ruff format ."
 
-[tasks.publish-release]
-description = "Release builds to PyPI"
-depends = ["build"]
-run = '''
-uv publish \
-  --username $UV_PUBLISH_USERNAME \
-  --password $UV_PUBLISH_PASSWORD_PROD \
-  --publish-url https://upload.pypi.org/legacy/
-'''
+[tasks."format:check"]
+depends = ["setup"]
+run = "uv run --no-sync ruff format --check ."
+
+[tasks.typecheck]
+depends = ["setup"]
+run = "uv run --no-sync ty check src"
+
+[tasks.check]
+depends = ["lint", "format:check", "typecheck", "test"]
+
+[tasks.docs]
+depends = ["setup"]
+run = "uv run --no-sync mkdocs serve"
+
+[tasks."docs:build"]
+depends = ["setup"]
+run = "uv run --no-sync mkdocs build --strict"
+
+[tasks.build]
+run = "uv build --clear"
+
+[tasks."package:check"]
+depends = ["build", "setup"]
+run = "uv run --no-sync python scripts/check_package.py"
+
+[tasks."release:check"]
+depends = ["check", "docs:build", "package:check"]
+
+[tasks."ci:local"]
+run = "act push -W .github/workflows/ci.yml --matrix os:ubuntu-latest --env-file /dev/null --secret-file /dev/null"

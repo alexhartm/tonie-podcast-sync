@@ -1,0 +1,10 @@
+[creative_tonies.YOUR_ID]
+name = "Bedtime"
+podcast = "https://example.org/feed.xml"
+maximum_length = 45
+episode_sorting = "random"
+episode_min_duration_sec = 120
+episode_max_duration_sec = 1800
+included_title_strings = ["story", "sleep"]
+excluded_title_strings = ["trailer"]
+wipe = true

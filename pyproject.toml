@@ -1,36 +1,37 @@
 [project]
 name = "tonie-podcast-sync"
-version = "3.4.2"
-description = "allows synching podcast episodes to creative tonies"
+version = "4.0.0rc9"
+description = "Sync podcast episodes to Creative Tonies"
 authors = [{ name = "Alexander Hartmann", email = "16985220+alexhartm@users.noreply.github.com" }]
 license = "MIT"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 keywords = ["toniebox", "podcast"]
 dependencies = [
     "certifi>=2026.10.19",
     "feedparser>=6.0.10",
-    "tonie-api>=0.1.1",
+    "requests>=2.32.4",
+    "urllib3>=2.2",
     "rich>=13.5.2",
-    "pathvalidate>=3.2.0",
-    "pydub>=0.25.1",
-    "python-slugify>=8.0.1",
-    "dynaconf>=3.2.3",
     "typer>=0.16.0",
     "tomli-w>=1.0.0",
-    "audioop-lts>=0.2.0; python_version >= '3.13'",
 ]
 
 [project.scripts]
+tps = "tonie_podcast_sync.cli:app"
 tonie-podcast-sync = "tonie_podcast_sync.cli:app"
 
-[project.optional-dependencies]
-dev = [
+[project.urls]
+Repository = "https://github.com/alexhartm/tonie-podcast-sync"
+Documentation = "https://alexhartm.github.io/tonie-podcast-sync/"
+Issues = "https://github.com/alexhartm/tonie-podcast-sync/issues"
+
+[dependency-groups]
+dev = [{include-group="test"}, {include-group="quality"}, "pre-commit>=3.6"]
+quality = ["ty", "ruff>=0.12", "types-requests"]
+test = [
+    "hypothesis>=6.100",
     "pytest>=7.4.0",
-    "pytest-mock>=3.11.1",
-    "ruff>=0.1.13",
-    "pre-commit>=3.6.0",
-    "virtualenv>=21.14.12",
     "responses>=0.23.3",
 ]
 docs = [
@@ -41,32 +42,27 @@ docs = [
 [tool.uv]
 exclude-newer = "2026-12-26T00:00:00Z"
 
+[tool.pytest.ini_options]
+markers = ["acceptance: observable behavior specified in SPEC.md"]
+
 [tool.ruff]
-# Add "Q" to the list of enabled codes.
-lint.select = ["ALL"]
-lint.ignore = ["D105", "N999", "COM812"]
+lint.select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "S", "PERF"]
+lint.ignore = ["PERF203"]
+lint.flake8-bugbear.extend-immutable-calls = ["typer.Option"]
 line-length = 120
-target-version = "py310"
-
-[tool.ruff.lint.pydocstyle]
-convention = "google"
-
-[tool.ruff.lint.flake8-quotes]
-docstring-quotes = "double"
+target-version = "py311"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*.py" = [
-    "D",
-    "A",
-    "ANN",
-    "S",
-    "SLF",
-    "PLR2004",
-    "ARG002",
-    "INP001",
-    "FLY",
-]
+"src/tonie_podcast_sync/preparation.py" = ["S311"]
+"src/tonie_podcast_sync/podcast.py" = ["S311"]
+"tests/*.py" = ["S"]
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tonie_podcast_sync"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE*"]

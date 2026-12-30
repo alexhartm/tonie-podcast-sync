@@ -36,18 +36,14 @@ theme:
 
 nav:
   - Home: index.md
-  - Getting Started:
-    - Installation: installation.md
-    - Quick Start: quickstart.md
-  - Usage:
-    - CLI Guide: usage/cli.md
-    - Python Library: usage/library.md
-    - Docker: usage/docker.md
-  - Configuration:
-    - Settings File: configuration/settings.md
-    - Examples: configuration/examples.md
+  - Installation: installation.md
+  - Configuration: configuration.md
+  - CLI: cli.md
+  - Python: python.md
+  - Automation: automation.md
+  - Troubleshooting: troubleshooting.md
+  - Migration: migration.md
   - Contributing: contributing.md
-  - License: license.md
 
 markdown_extensions:
   - pymdownx.highlight:

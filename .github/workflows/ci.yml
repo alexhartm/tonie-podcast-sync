@@ -1,0 +1,55 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: ./.github/actions/setup
+      - run: uv sync --locked --no-default-groups --group quality --group docs
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync ty check src
+      - run: uv run --no-sync mkdocs build --strict
+      - if: inputs.release
+        run: test "${GITHUB_REF_NAME#v}" = "$(uv run --no-sync tps --version)"
+      - run: uv build --clear
+      - run: uv run --no-sync python scripts/check_package.py
+      - if: inputs.release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: distributions
+          path: dist/
+          if-no-files-found: error
+  tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - {os: windows-latest, python: "3.14"}
+          - {os: macos-latest, python: "3.14"}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: ./.github/actions/setup
+        with:
+          python: ${{ matrix.python }}
+      - if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: uv run --locked --no-default-groups --group test pytest -q
+        env:
+          TPS_REQUIRE_AUDIO: ${{ matrix.os == 'ubuntu-latest' && matrix.python == '3.14' && '1' || '0' }}
