@@ -36,6 +36,10 @@ environment overrides and offline validation. Discover Creative Tonies and
 select them by ID or unique configured name. Support CLI and Python automation
 with per-Tonie settings, including optional volume adjustment. Diagnose invalid
 inputs without exposing credentials, upload tickets or signed URLs.
+`parse_settings(text)` validates a TOML draft with the same job rules as the
+CLI, without credentials, environment overrides, filesystem or network access.
+Report the first invalid setting with a safe code and field path, and TOML
+syntax coordinates when available. Preserve CLI `INVALID_SETTINGS` and exit 2.
 
 **R5 — Choose episodes.** Accept ordered sources from remote RSS, local feed
 files or caller-supplied episodes. Ignore duplicate episode identities per source.
@@ -56,6 +60,10 @@ results in input order, with per-target outcomes, reasons and an overall exit co
 Expose confirmed chapters in playback order with durations and available episode
 metadata after sync, through read-only inspection and offline from persistent state.
 An unresolved update must preserve the last confirmed offline content.
+Explicit recovery refreshes offline content only for `RECOVERED` and `ACCEPTED`,
+using the observed chapters and available cached metadata without extra requests.
+`read_status(directory)` exposes journal timestamps, pending flags and cooldown
+offline without creating files or directories. A missing journal is empty.
 Inspection must withhold conflicting observations until recovery. Report
 local persistence failures separately with a nonzero exit code, preserving
 verified Cloud results and continuing to report other targets.

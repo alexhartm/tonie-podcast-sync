@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from tonie_podcast_sync import Status, SyncJob, TonieSync, read_content
+from tonie_podcast_sync import Status, SyncJob, TonieSync, read_content, read_status
 from tonie_podcast_sync.cloud import CloudError, Inventory
 from tonie_podcast_sync.domain import Chapter, Episode, TonieSnapshot
 from tonie_podcast_sync.feeds import FeedSnapshot
@@ -153,11 +153,14 @@ def test_transcoding_error_not_success(client):
     assert result.error.service_code == "tooLong"
 
 
-def test_rate_limit_stops_other_jobs_and_survives_restart(client):
+@pytest.mark.acceptance
+def test_rate_limit_stops_other_jobs_and_survives_restart(client, tmp_path):
     client.cloud.fail = CloudError("RATE_LIMITED", 60)
     report = client.sync([job, replace(job, tonie_id="b")], feeds={job.feed_url: feed})
     assert report.exit_code == 1
     assert all(r.reason == "RATE_LIMITED" for r in report.results)
+    status = read_status(tmp_path)
+    assert status["cooldown"] and "cooldown" not in status["targets"]
     assert client.sync([job]).cloud_requests == 0
 
 
@@ -228,9 +231,42 @@ def test_manual_edit_after_pending_requires_explicit_acceptance(client):
     assert set(client.inspect_content(["a", "b"])) == {"b"}
     assert client.inspect_content(["a"], offline=True)["a"] == previous
     assert client.recover("a").reason == "CHECK_JOURNAL"
+    assert client.inspect_content(["a"], offline=True)["a"] == previous
     assert client.recover("a", accept_current=True).reason == "ACCEPTED"
+    assert client.inspect_content(["a"], offline=True)["a"].chapters == ()
     assert client.inspect_content(["a"])["a"].chapters == ()
     assert len(client.cloud.patches) == 1
+
+
+@pytest.mark.acceptance
+@pytest.mark.parametrize("fail_write", [False, True])
+def test_explicit_recovery_updates_offline_state(client, tmp_path, monkeypatch, fail_write):
+    previous = client.inspect_content(["a"])["a"]
+    client.cloud.processing = True
+    assert run(client).status == Status.PENDING
+    pending = read_status(tmp_path)["targets"]["a"]
+    assert pending["pending"] and pending["at"]
+    assert client.recover("a").status == Status.PENDING
+    assert read_content(tmp_path, ["a"])["a"] == previous
+    client.cloud.targets["a"] = replace(client.cloud.targets["a"], processing=False)
+    calls = client.cloud.calls
+    if fail_write:
+
+        def fail(*_):
+            raise OSError
+
+        monkeypatch.setattr("tonie_podcast_sync.content.atomic_write", fail)
+    recovered = client.recover("a")
+    assert recovered.ok and recovered.reason == "RECOVERED"
+    assert [c.title for c in recovered.content.chapters] == ["0 (today)", "1 (today)"]
+    assert client.cloud.calls == calls + 1 and len(client.cloud.patches) == 1
+    assert recovered.local_errors == (("save_content",) if fail_write else ())
+    confirmed = read_status(tmp_path)["targets"]["a"]
+    assert not confirmed["pending"] and confirmed["at"]
+    expected = previous if fail_write else recovered.content
+    assert read_content(tmp_path, ["a"])["a"] == expected
+    assert client.recover("a").reason == "NO_PENDING_WRITE"
+    assert read_content(tmp_path, ["a"])["a"] == expected
 
 
 @pytest.mark.acceptance
@@ -290,7 +326,9 @@ def test_local_write_failure_preserves_verified_batch(client, monkeypatch, tmp_p
     if failure == "save_content":
         assert read_content(tmp_path, ["a"])["a"] == previous
     else:
-        assert client.recover(affected.tonie_id).reason == "RECOVERED"
+        recovered = client.recover(affected.tonie_id)
+        assert recovered.reason == "RECOVERED"
+        assert recovered.content.chapters == affected.content.chapters
     assert len(client.cloud.patches) == 2
 
 

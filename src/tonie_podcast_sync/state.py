@@ -8,6 +8,7 @@ import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TypedDict
 
 if sys.platform == "win32":
     import msvcrt
@@ -29,9 +30,31 @@ def atomic_write(path: Path, data: bytes):
             temp.unlink(missing_ok=True)
 
 
+class TargetStatus(TypedDict):
+    pending: bool
+    at: float | None
+
+
+class JournalStatus(TypedDict):
+    schema: int
+    targets: dict[str, TargetStatus]
+    cooldown: float | None
+
+
+def read_status(directory: Path) -> JournalStatus:
+    """Return the same local journal summary as `tps status --json`."""
+    state = State(directory)
+    state.load()
+    targets: dict[str, TargetStatus] = {
+        key: {"pending": bool(record.get("pending")), "at": record.get("at", record.get("confirmed_at"))}
+        for key, record in state.records.items()
+        if isinstance(record, dict)
+    }
+    return {"schema": 1, "targets": targets, "cooldown": state.records.get("cooldown")}
+
+
 class State:
     def __init__(self, directory: Path):
-        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.path = directory / "sync.json"
         self.records: dict = {}
         self._unsaved_cooldown = 0.0
@@ -39,6 +62,7 @@ class State:
     @contextmanager
     def lock(self):
         """Closing the file releases the OS lock, even on process termination."""
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with self.path.with_suffix(".lock").open("a+b") as handle:
             handle.seek(0)
             try:

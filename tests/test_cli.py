@@ -4,10 +4,71 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from tonie_podcast_sync import SyncMode, config
+from tonie_podcast_sync import SettingsError, SyncMode, config, parse_settings, read_status
 from tonie_podcast_sync.cli import app
 from tonie_podcast_sync.cloud import Inventory
 from tonie_podcast_sync.domain import TonieSnapshot
+
+
+@pytest.mark.acceptance
+def test_standalone_draft_ignores_files_and_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("TPS_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("TPS_CREATIVE_TONIES__A__MAXIMUM_LENGTH", "200")
+    (tmp_path / "settings.toml").write_text("invalid = [")
+    draft = """[creative_tonies.A]
+maximum_length = 45
+wipe = false
+sources = [{podcast="news.xml", maximum_length=10}, {podcast="stories.xml"}]
+"""
+    (job,) = parse_settings(draft)
+    assert job.tonie_id == "A" and job.max_minutes == 45 and job.mode == SyncMode.APPEND
+    assert [(s.url, s.max_minutes) for s in job.sources] == [("news.xml", 10), ("stories.xml", 90)]
+
+
+@pytest.mark.acceptance
+@pytest.mark.parametrize(
+    ("draft", "code", "path"),
+    [
+        ("# empty", "MISSING_FIELD", "creative_tonies"),
+        ("creative_tonies = 1", "INVALID_TYPE", "creative_tonies"),
+        ("[creative_tonies.A]\nsources=[]", "INVALID_VALUE", "creative_tonies.A.sources"),
+        ("[creative_tonies.A]\nsources=[1]", "INVALID_TYPE", "creative_tonies.A.sources[0]"),
+        (
+            '[creative_tonies.A]\nsources=[{podcast="PRIVATE", maximum_length=0}]',
+            "OUT_OF_RANGE",
+            "creative_tonies.A.sources[0].maximum_length",
+        ),
+        ('[creative_tonies.A]\npodcast=""', "INVALID_VALUE", "creative_tonies.A.podcast"),
+        (
+            '[creative_tonies.A]\npodcast="PRIVATE"\nmaximum_length=200',
+            "OUT_OF_RANGE",
+            "creative_tonies.A.maximum_length",
+        ),
+        ('[creative_tonies.A]\nwip="PRIVATE"', "UNKNOWN_OPTION", "creative_tonies.A.wip"),
+        ('[creative_tonies.A]\npodcast="PRIVATE', "INVALID_TOML", "settings"),
+        ('[tonie_cloud_access]\npassword=["PRIVATE"]', "INVALID_TYPE", "tonie_cloud_access.password"),
+    ],
+)
+def test_draft_and_cli_share_safe_errors(tmp_path, monkeypatch, draft, code, path):
+    monkeypatch.setenv("TPS_CONFIG_DIR", str(tmp_path))
+    (tmp_path / "settings.toml").write_text(draft)
+    with pytest.raises(SettingsError) as caught:
+        parse_settings(draft)
+    error = caught.value
+    assert (error.code, error.path) == (code, path)
+    result = CliRunner().invoke(app, ["validate", "--json"])
+    data = json.loads(result.output)
+    assert result.exit_code == 2 and data["error"] == "INVALID_SETTINGS"
+    assert data["setting"] == error.as_dict()
+    assert "PRIVATE" not in result.output + str(error)
+
+
+@pytest.mark.acceptance
+def test_status_is_read_only_even_before_setup(tmp_path):
+    state = tmp_path / "absent"
+    result = CliRunner().invoke(app, ["status", "--state-dir", str(state), "--json"])
+    assert json.loads(result.output) == read_status(state) == {"schema": 1, "targets": {}, "cooldown": None}
+    assert not state.exists()
 
 
 @pytest.mark.parametrize("xdg", [None, "", "relative", "absolute"])

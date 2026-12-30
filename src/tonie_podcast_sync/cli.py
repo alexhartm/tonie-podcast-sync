@@ -20,7 +20,7 @@ from .cloud import CloudError
 from .content import cached
 from .domain import EpisodeSorting
 from .results import describe
-from .state import State, atomic_write
+from .state import atomic_write, read_status
 from .sync import TonieSync
 from .toniepodcastsync import make_console, overview
 
@@ -40,9 +40,9 @@ def root(show_version: bool = typer.Option(False, "--version")):
 
 @contextmanager
 def errors(as_json: bool = False):
-    def fail(code, detail, status):
+    def fail(code, detail, status, **extra):
         if as_json:
-            typer.echo(json.dumps({"schema": 1, "error": code, "detail": detail, "exit_code": status}))
+            typer.echo(json.dumps({"schema": 1, "error": code, "detail": detail, "exit_code": status, **extra}))
         else:
             typer.echo(f"{code}: {detail}", err=True)
         raise typer.Exit(status) from None
@@ -54,6 +54,8 @@ def errors(as_json: bool = False):
     except CloudError as exc:
         hint = "Run tps init or set TPS_TONIE_CLOUD_ACCESS__USERNAME and TPS_TONIE_CLOUD_ACCESS__PASSWORD."
         fail(exc.code, hint if exc.code == "MISSING_CREDENTIALS" else "Check Cloud availability and access.", 1)
+    except config.SettingsError as exc:
+        fail("INVALID_SETTINGS", str(exc), 2, setting=exc.as_dict())
     except config.ConfigError as exc:
         fail("INVALID_SETTINGS", str(exc), 2)
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
@@ -189,16 +191,12 @@ def doctor(as_json: bool = typer.Option(False, "--json")):
 def status(state_dir: Path | None = None, as_json: bool = typer.Option(False, "--json")):
     """Inspect local journal entries without contacting the Cloud."""
     with errors(as_json):
-        state = State(state_dir or config.directory() / "state")
-        state.load()
-        records = {
-            k: {"pending": bool(v.get("pending")), "at": v.get("at", v.get("confirmed_at"))}
-            for k, v in state.records.items()
-            if isinstance(v, dict)
-        }
-        cooldown = state.records.get("cooldown")
+        directory = state_dir or config.directory() / "state"
+        summary = read_status(directory)
+        records = summary["targets"]
+        cooldown = summary["cooldown"]
         if as_json:
-            typer.echo(json.dumps({"schema": 1, "targets": records, "cooldown": cooldown}))
+            typer.echo(json.dumps(summary))
             return
         if cooldown and cooldown > time.time():
             typer.echo(f"Cloud cooldown until {datetime.fromtimestamp(cooldown):%Y-%m-%d %H:%M}")
@@ -207,7 +205,7 @@ def status(state_dir: Path | None = None, as_json: bool = typer.Option(False, "-
             return
         table = Table("Tonie", "Last journal entry", "Status")
         for key, record in records.items():
-            item = cached(state.path.parent, key)
+            item = cached(directory, key)
             at = record["at"]
             stamp = datetime.fromtimestamp(at).strftime("%Y-%m-%d %H:%M") if at else "-"
             label = "Pending" if record["pending"] else "Confirmed" if at else "Unknown"
@@ -230,7 +228,7 @@ def recover(
             result = client.recover(job.tonie_id, accept_current=accept_current)
         typer.echo(json.dumps(result.as_dict()) if as_json else result.reason)
         if result.local_errors and not as_json:
-            typer.echo("Local journal write failed.", err=True)
+            typer.echo("Local write failed: " + ", ".join(result.local_errors), err=True)
         raise typer.Exit(int(not result.ok or bool(result.local_errors)))
 
 

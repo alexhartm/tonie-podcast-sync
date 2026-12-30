@@ -82,8 +82,10 @@ class TonieSync:
             if accept_current:
                 if target.processing or target.errors:
                     raise CloudError("NOT_READY")
-                return finish(self.state, SyncResult(key, Status.UNCHANGED, "ACCEPTED", target))
-            return reconcile(self.state, target) or SyncResult(key, Status.UNCHANGED, "NO_PENDING_WRITE", target)
+                result = finish(self.state, SyncResult(key, Status.UNCHANGED, "ACCEPTED", target))
+            else:
+                result = reconcile(self.state, target) or SyncResult(key, Status.UNCHANGED, "NO_PENDING_WRITE", target)
+            return self._confirmed_content(result) if result.reason in {"RECOVERED", "ACCEPTED"} else result
 
     def sync(
         self,
@@ -167,16 +169,22 @@ class TonieSync:
             results.append(replace(result, uploads=self.cloud.upload_count - uploads))
         if not dry and not stop and time.monotonic() < self.cloud.deadline:
             verify(self.cloud, results, self.state, self.verify_seconds)
-        for i, (job, r) in enumerate(zip(jobs, results, strict=True)):
-            if not dry and r.ok and r.snapshot:
-                item = content(r.snapshot, self.directory, job, r.feed)
-                results[i] = replace(r, content=item)
-                if self.directory:
-                    try:
-                        save_content(self.directory, item)
-                    except OSError:
-                        results[i] = replace(results[i], local_errors=(*r.local_errors, "save_content"))
+        if not dry:
+            for i, (job, result) in enumerate(zip(jobs, results, strict=True)):
+                results[i] = self._confirmed_content(result, job)
         return results
+
+    def _confirmed_content(self, result: SyncResult, job: SyncJob | None = None) -> SyncResult:
+        if not result.ok or not result.snapshot:
+            return result
+        item = content(result.snapshot, self.directory, job, result.feed)
+        errors = result.local_errors
+        if self.directory:
+            try:
+                save_content(self.directory, item)
+            except OSError:
+                errors = (*errors, "save_content")
+        return replace(result, content=item, local_errors=errors)
 
     def _error(self, exc: Exception) -> tuple[str, tuple[str, ...]]:
         if isinstance(exc, CloudError):
